@@ -10,5 +10,40 @@
     // Set to true to use ASCII indicators ([OK]/[WARN]/[HIGH]/[CRIT])
     // instead of emoji (🟢/🟡/🟠/🔴). Useful for terminals without emoji support.
     "asciiOnly": false
+  },
+
+  /**
+   * Token Optimizer Auto-Routing — DISABLED BY DEFAULT
+   *
+   * Intercepts Read/Grep tool calls and suggests/forces
+   * mcp__token-optimizer__smart_read / smart_grep variants.
+   *
+   * To enable: set "enabled": true below.
+   * Prerequisite: install the token-optimizer MCP server first
+   * (detected via .mcp.json, .claude/mcp.json, or ~/.claude/mcp.json).
+   * Otherwise the hook stays silent (no impact, no warnings).
+   */
+  "tokenOptimizer": {
+    "enabled": false,
+    // "strict" -> deny via permissionDecision (modern PreToolUse contract)
+    // "soft"   -> advisory reminder via additionalContext (recommended; rate-limited)
+    // "off"    -> pass-through (hook is a no-op)
+    "mode": "soft",
+    "thresholds": {
+      // Route Read to smart_read if file >= this size in bytes.
+      "readFileSizeBytes": 10000,
+      // Route Grep to smart_grep if pattern length >= this many chars.
+      "grepPatternLength": 3
+    },
+    // Tools the router applies to. Currently supported: "Read", "Grep".
+    "applyToTools": ["Read", "Grep"],
+    // Binary / image extensions skipped (no token gain from smart_read).
+    "excludeExtensions": [".png", ".jpg", ".jpeg", ".gif", ".pdf", ".webp", ".svg", ".ico", ".bmp", ".tiff"],
+    // When true, the hook is silent if token-optimizer MCP is not installed.
+    // Set to false to show reminders even without the MCP (useful for trials).
+    "requireMcpAvailable": true,
+    // Max soft-mode reminders per session. After this cap, hook stays silent.
+    // Counter persists at .omc/state/sessions/{id}/token-optimizer-reminders.json.
+    "maxRemindersPerSession": 5
   }
 }

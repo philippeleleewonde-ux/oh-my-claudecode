@@ -70,6 +70,16 @@
             "timeout": 3
           }
         ]
+      },
+      {
+        "matcher": "Read|Grep",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PLUGIN_ROOT\"/scripts/run.cjs \"$CLAUDE_PLUGIN_ROOT\"/scripts/token-optimizer-router.mjs",
+            "timeout": 2
+          }
+        ]
       }
     ],
     "PermissionRequest": [

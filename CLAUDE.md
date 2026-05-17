@@ -37,6 +37,7 @@ Teams: `TeamCreate`, `TeamDelete`, `SendMessage`, `TaskCreate`, `TaskList`, `Tas
 Notepad: `notepad_read`, `notepad_write_priority`, `notepad_write_working`, `notepad_write_manual`
 Project Memory: `project_memory_read`, `project_memory_write`, `project_memory_add_note`, `project_memory_add_directive`
 Code Intel: LSP (`lsp_hover`, `lsp_goto_definition`, `lsp_find_references`, `lsp_diagnostics`, etc.), AST (`ast_grep_search`, `ast_grep_replace`), `python_repl`
+Token routing: PreToolUse hook `token-optimizer-router.mjs` suggests/forces `mcp__token-optimizer__smart_read|smart_grep` for large `Read` / long-pattern `Grep` when the `token-optimizer` MCP is available. Config: `.claude/omc.jsonc` -> `tokenOptimizer.mode` (`soft`|`strict`|`off`). See `docs/token-optimizer-integration.md`.
 </tools>
 
 <skills>
