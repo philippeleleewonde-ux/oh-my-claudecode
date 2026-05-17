@@ -1108,6 +1108,85 @@ async function main() {
       matches.push({ name: 'diagnose', args: '' });
     }
 
+    // Debug keywords — comes AFTER diagnose to preserve priority (diagnose this / debug this → diagnose)
+    if (hasActionableKeyword(cleanPrompt, /\b(debugger?)\b/i) ||
+        (hasActionableKeyword(cleanPrompt, /\bdebug\b/i) &&
+         !hasActionableKeyword(cleanPrompt, /\bdiagnose\s+this\b/i) &&
+         !hasActionableKeyword(cleanPrompt, /\bdebug\s+this\b/i))) {
+      matches.push({ name: 'debug', args: '' });
+    }
+
+    // Plan keywords — require explicit "plan this/create a plan/let's plan/planifie" to avoid "plan" alone
+    if (hasActionableKeyword(cleanPrompt, /\b(plan\s+this|create\s+a\s+plan|let'?s\s+plan|planifie)\b/i)) {
+      matches.push({ name: 'plan', args: '' });
+    }
+
+    // Verify keywords
+    if (hasActionableKeyword(cleanPrompt, /\b(verify\s+this|v[eé]rifie|verify\s+the|check\s+if\s+it\s+works)\b/i)) {
+      matches.push({ name: 'verify', args: '' });
+    }
+
+    // Team keywords — require explicit "spawn team/coordinate agents/team mode/deploy team"
+    if (hasActionableKeyword(cleanPrompt, /\b(spawn\s+team|coordinate\s+agents|team\s+mode|deploy\s+team)\b/i)) {
+      matches.push({ name: 'team', args: '' });
+    }
+
+    // Trace keywords — require "trace this/the flow/the execution/cross-agent"
+    if (hasActionableKeyword(cleanPrompt, /\btrace\s+(this|the\s+flow|the\s+execution|cross[-\s]agent)\b/i)) {
+      matches.push({ name: 'trace', args: '' });
+    }
+
+    // Learner keywords
+    if (hasActionableKeyword(cleanPrompt, /\b(learn\s+this|save\s+this\s+learning|extract\s+a\s+skill)\b/i)) {
+      matches.push({ name: 'learner', args: '' });
+    }
+
+    // Remember keywords — require "remember this/that/to" with explicit object
+    if (hasActionableKeyword(cleanPrompt, /\bremember\s+(this|that|to)\b/i)) {
+      matches.push({ name: 'remember', args: '' });
+    }
+
+    // Setup keywords — require "setup omc/install omc/omc setup/configure omc"
+    if (hasActionableKeyword(cleanPrompt, /\b(setup\s+omc|install\s+omc|omc\s+setup|configure\s+omc)\b/i)) {
+      matches.push({ name: 'setup', args: '' });
+    }
+
+    // Release keywords — require "release/cut a release/ship a version" in action context
+    if (hasActionableKeyword(cleanPrompt, /\b(cut\s+a\s+release|ship\s+a\s+version)\b/i) ||
+        hasActionableKeyword(cleanPrompt, /\brelease\b/i)) {
+      matches.push({ name: 'release', args: '' });
+    }
+
+    // Ultraqa keywords
+    if (hasActionableKeyword(cleanPrompt, /\b(ultraqa|qa\s+cycle|qa\s+loop)\b/i)) {
+      matches.push({ name: 'ultraqa', args: '' });
+    }
+
+    // Prototype keywords
+    if (hasActionableKeyword(cleanPrompt, /\b(prototype\s+this|let\s+me\s+play\s+with|try\s+a\s+few\s+designs|mock\s+up)\b/i)) {
+      matches.push({ name: 'prototype', args: '' });
+    }
+
+    // Zoom-out keywords
+    if (hasActionableKeyword(cleanPrompt, /\b(zoom\s+out|bigger\s+picture|i\s+don'?t\s+know\s+this\s+area|map\s+this\s+module)\b/i)) {
+      matches.push({ name: 'zoom-out', args: '' });
+    }
+
+    // To-issues keywords
+    if (hasActionableKeyword(cleanPrompt, /\b(to\s+issues|convertis\s+en\s+issues|create\s+issues\s+from|publish\s+to\s+tracker)\b/i)) {
+      matches.push({ name: 'to-issues', args: '' });
+    }
+
+    // To-prd keywords
+    if (hasActionableKeyword(cleanPrompt, /\b(to\s+prd|draft\s+(?:a\s+)?prd|[eé]cris\s+le\s+prd|spec\s+this\s+out)\b/i)) {
+      matches.push({ name: 'to-prd', args: '' });
+    }
+
+    // Deep-dive keywords
+    if (hasActionableKeyword(cleanPrompt, /\b(deep[\s-]dive(?:\s+into)?|investigate\s+deeply)\b/i)) {
+      matches.push({ name: 'deep-dive', args: '' });
+    }
+
     // Handoff keywords
     if (hasActionableKeyword(cleanPrompt, /\bhandoff\b/i) ||
         hasActionableKeyword(cleanPrompt, /\bpassation\b/i) ||
@@ -1252,3 +1331,143 @@ async function main() {
 }
 
 main();
+
+/**
+ * Exported helper for tests: runs keyword detection on a plain prompt string
+ * and returns the array of matched skill objects ({name, args}).
+ * Does not activate states, write files, or emit hook output.
+ */
+export function detectKeywordMatches(prompt) {
+  const cleanPrompt = stripSystemEchoes(
+    sanitizeForKeywordDetection(prompt).toLowerCase(),
+  );
+
+  const matches = [];
+
+  if (hasActionableKeyword(cleanPrompt, /\b(cancelomc|stopomc)\b/i)) {
+    matches.push({ name: 'cancel', args: '' });
+  }
+  if (hasActionableKeyword(cleanPrompt, /\b(ralph|don't stop|must complete|until done)\b|(랄프)(?!로렌)/i)) {
+    matches.push({ name: 'ralph', args: '' });
+  }
+  if (hasActionableKeyword(cleanPrompt, /\b(autopilot|auto[\s-]?pilot|full[\s-]?auto)\b|(오토파일럿)/i) ||
+      hasActionableKeyword(cleanPrompt, /\bhandle\s+it\s+all\b/i)) {
+    matches.push({ name: 'autopilot', args: '' });
+  }
+  if (hasActionableKeyword(cleanPrompt, /\b(ultrawork|ulw|uw)\b|(울트라워크)/i)) {
+    matches.push({ name: 'ultrawork', args: '' });
+  }
+  if (hasActionableKeyword(cleanPrompt, /\b(ccg|claude-codex-gemini)\b|(씨씨지)/i)) {
+    matches.push({ name: 'ccg', args: '' });
+  }
+  if (hasActionableRalplanKeyword(cleanPrompt, /\b(ralplan)\b|(랄플랜)/i)) {
+    matches.push({ name: 'ralplan', args: '' });
+  }
+  if (hasActionableKeyword(cleanPrompt, /\b(deep[\s-]interview|ouroboros)\b|(딥인터뷰)/i)) {
+    matches.push({ name: 'deep-interview', args: '' });
+  }
+  if (isAntiSlopCleanupRequest(cleanPrompt)) {
+    matches.push({ name: 'ai-slop-cleaner', args: '' });
+  }
+  if (hasActionableKeyword(cleanPrompt, /\b(tdd)\b|(테스트\s?퍼스트)/i) ||
+      hasActionableKeyword(cleanPrompt, /\btest\s+first\b/i) ||
+      hasActionableKeyword(cleanPrompt, /\bred\s+green\b/i)) {
+    matches.push({ name: 'tdd', args: '' });
+  }
+  if (!isReviewSeedContext(cleanPrompt) &&
+      hasActionableKeyword(cleanPrompt, /\b(code\s+review|review\s+code)\b|(코드\s?리뷰)(?!어)/i)) {
+    matches.push({ name: 'code-review', args: '' });
+  }
+  if (!isReviewSeedContext(cleanPrompt) &&
+      hasActionableKeyword(cleanPrompt, /\b(security\s+review|review\s+security)\b|(보안\s?리뷰)(?!어)/i)) {
+    matches.push({ name: 'security-review', args: '' });
+  }
+  if (hasActionableKeyword(cleanPrompt, /\b(ultrathink|think hard|think deeply)\b|(울트라씽크)/i)) {
+    matches.push({ name: 'ultrathink', args: '' });
+  }
+  if (hasActionableKeyword(cleanPrompt, /\b(deepsearch)\b|(딥\s?서치)/i) ||
+      hasActionableKeyword(cleanPrompt, /\bsearch\s+(the\s+)?(codebase|code|files?|project)\b/i) ||
+      hasActionableKeyword(cleanPrompt, /\bfind\s+(in\s+)?(codebase|code|all\s+files?)\b/i)) {
+    matches.push({ name: 'deepsearch', args: '' });
+  }
+  if (hasActionableKeyword(cleanPrompt, /\b(deep[\s-]?analyze|deepanalyze)\b|(딥\s?분석)/i)) {
+    matches.push({ name: 'analyze', args: '' });
+  }
+  if (hasActionableKeyword(cleanPrompt, /\b(wiki(?:\s+(?:this|add|lint|query))?)\b/i)) {
+    matches.push({ name: 'wiki', args: '' });
+  }
+  if (hasActionableKeyword(cleanPrompt, /\bdiagnose\s+this\b/i) ||
+      hasActionableKeyword(cleanPrompt, /\bdebug\s+this\b/i)) {
+    matches.push({ name: 'diagnose', args: '' });
+  }
+  // Debug — after diagnose to respect priority
+  if (hasActionableKeyword(cleanPrompt, /\b(debugger?)\b/i) ||
+      (hasActionableKeyword(cleanPrompt, /\bdebug\b/i) &&
+       !hasActionableKeyword(cleanPrompt, /\bdiagnose\s+this\b/i) &&
+       !hasActionableKeyword(cleanPrompt, /\bdebug\s+this\b/i))) {
+    matches.push({ name: 'debug', args: '' });
+  }
+  if (hasActionableKeyword(cleanPrompt, /\b(plan\s+this|create\s+a\s+plan|let'?s\s+plan|planifie)\b/i)) {
+    matches.push({ name: 'plan', args: '' });
+  }
+  if (hasActionableKeyword(cleanPrompt, /\b(verify\s+this|v[eé]rifie|verify\s+the|check\s+if\s+it\s+works)\b/i)) {
+    matches.push({ name: 'verify', args: '' });
+  }
+  if (hasActionableKeyword(cleanPrompt, /\b(spawn\s+team|coordinate\s+agents|team\s+mode|deploy\s+team)\b/i)) {
+    matches.push({ name: 'team', args: '' });
+  }
+  if (hasActionableKeyword(cleanPrompt, /\btrace\s+(this|the\s+flow|the\s+execution|cross[-\s]agent)\b/i)) {
+    matches.push({ name: 'trace', args: '' });
+  }
+  if (hasActionableKeyword(cleanPrompt, /\b(learn\s+this|save\s+this\s+learning|extract\s+a\s+skill)\b/i)) {
+    matches.push({ name: 'learner', args: '' });
+  }
+  if (hasActionableKeyword(cleanPrompt, /\bremember\s+(this|that|to)\b/i)) {
+    matches.push({ name: 'remember', args: '' });
+  }
+  if (hasActionableKeyword(cleanPrompt, /\b(setup\s+omc|install\s+omc|omc\s+setup|configure\s+omc)\b/i)) {
+    matches.push({ name: 'setup', args: '' });
+  }
+  if (hasActionableKeyword(cleanPrompt, /\b(cut\s+a\s+release|ship\s+a\s+version)\b/i) ||
+      hasActionableKeyword(cleanPrompt, /\brelease\b/i)) {
+    matches.push({ name: 'release', args: '' });
+  }
+  if (hasActionableKeyword(cleanPrompt, /\b(ultraqa|qa\s+cycle|qa\s+loop)\b/i)) {
+    matches.push({ name: 'ultraqa', args: '' });
+  }
+  if (hasActionableKeyword(cleanPrompt, /\b(prototype\s+this|let\s+me\s+play\s+with|try\s+a\s+few\s+designs|mock\s+up)\b/i)) {
+    matches.push({ name: 'prototype', args: '' });
+  }
+  if (hasActionableKeyword(cleanPrompt, /\b(zoom\s+out|bigger\s+picture|i\s+don'?t\s+know\s+this\s+area|map\s+this\s+module)\b/i)) {
+    matches.push({ name: 'zoom-out', args: '' });
+  }
+  if (hasActionableKeyword(cleanPrompt, /\b(to\s+issues|convertis\s+en\s+issues|create\s+issues\s+from|publish\s+to\s+tracker)\b/i)) {
+    matches.push({ name: 'to-issues', args: '' });
+  }
+  if (hasActionableKeyword(cleanPrompt, /\b(to\s+prd|draft\s+(?:a\s+)?prd|[eé]cris\s+le\s+prd|spec\s+this\s+out)\b/i)) {
+    matches.push({ name: 'to-prd', args: '' });
+  }
+  if (hasActionableKeyword(cleanPrompt, /\b(deep[\s-]dive(?:\s+into)?|investigate\s+deeply)\b/i)) {
+    matches.push({ name: 'deep-dive', args: '' });
+  }
+  if (hasActionableKeyword(cleanPrompt, /\bhandoff\b/i) ||
+      hasActionableKeyword(cleanPrompt, /\bpassation\b/i) ||
+      hasActionableKeyword(cleanPrompt, /\bcompacte\s+cette\s+conversation\b/i)) {
+    matches.push({ name: 'handoff', args: '' });
+  }
+  if (hasActionableKeyword(cleanPrompt, /\btriage\b/i) ||
+      hasActionableKeyword(cleanPrompt, /\btrier\s+les\s+issues\b/i)) {
+    matches.push({ name: 'triage', args: '' });
+  }
+
+  // Deduplicate
+  const seen = new Set();
+  const uniqueMatches = [];
+  for (const m of matches) {
+    if (!seen.has(m.name)) {
+      seen.add(m.name);
+      uniqueMatches.push(m);
+    }
+  }
+  return uniqueMatches;
+}

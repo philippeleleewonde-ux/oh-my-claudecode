@@ -1,0 +1,14 @@
+{
+  // Token Dashboard: injects live context usage into every PreToolUse reminder.
+  // Reads the Claude Code session transcript to estimate consumed tokens.
+  "tokenDashboard": {
+    // Set to false to disable the token budget reminder entirely.
+    "enabled": true,
+    // Threshold fractions at which the status indicator changes color.
+    // warning: 🟡 (yellow), critical: 🔴 (red). Values between 0 and 1.
+    "thresholds": { "warning": 0.75, "critical": 0.9 },
+    // Set to true to use ASCII indicators ([OK]/[WARN]/[HIGH]/[CRIT])
+    // instead of emoji (🟢/🟡/🟠/🔴). Useful for terminals without emoji support.
+    "asciiOnly": false
+  }
+}

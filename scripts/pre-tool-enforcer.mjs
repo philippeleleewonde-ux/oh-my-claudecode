@@ -14,6 +14,7 @@ import { getClaudeConfigDir } from './lib/config-dir.mjs';
 import { evaluateAgentHeavyPreflight } from './lib/pre-tool-enforcer-preflight.mjs';
 import { resolveOmcStateRoot } from './lib/state-root.mjs';
 import { readStdin } from './lib/stdin.mjs';
+import { estimateContextTokens, detectContextLimit, formatTokenBudget, shouldShowTokenBudget } from './lib/token-budget.mjs';
 
 // Inlined from src/config/models.ts — avoids a dist/ import so the hook works
 // before a build and stays consistent with the TypeScript source.
@@ -169,9 +170,6 @@ const SLOP_RISK_TOOL_NAMES = new Set([
   'Write',
   'NotebookEdit',
 ]);
-// Keep the SLOP trigger tied to actual fallback/workaround semantics.
-// Primary-path domain names and comments often use neutral qualifiers such as
-// "extra" or "additional"; those words alone must not enter this gate.
 const SLOP_FALLBACK_LANGUAGE_PATTERN = /\b(?:fallback|fall\s+back|workaround|work\s+around)\b/i;
 const SLOP_FALLBACK_ACTION_PATTERNS = [
   /\b(?:add|build|create|implement|introduce|make|patch|use|using|write)\s+(?:an?\s+|the\s+)?(?:fallback|workaround)\b/i,
@@ -736,6 +734,24 @@ function loadOmcConfig() {
   return {};
 }
 
+// Read tokenDashboard config from .claude/omc.jsonc or ~/.claude/.omc-config.json
+function getTokenDashboardConfig() {
+  const configPaths = [
+    join(process.cwd(), '.claude', 'omc.jsonc'),
+    join(getClaudeConfigDir(), '.omc-config.json'),
+  ];
+  for (const configPath of configPaths) {
+    try {
+      if (existsSync(configPath)) {
+        const raw = readFileSync(configPath, 'utf-8').replace(/\/\/[^\n]*/g, '').replace(/,\s*([}\]])/g, '$1');
+        const parsed = JSON.parse(raw);
+        if (parsed.tokenDashboard != null) return parsed.tokenDashboard;
+      }
+    } catch { /* continue */ }
+  }
+  return null;
+}
+
 // Check if forceInherit is enabled via config or env var
 function isForceInheritEnabled() {
   if (process.env.OMC_ROUTING_FORCE_INHERIT === 'true') return true;
@@ -1077,7 +1093,32 @@ async function main() {
     } else {
       message = generateMessage(toolName, todoStatus, modeActive);
     }
-    message = combineHookMessages(slopWarning, message);
+    // Token budget dashboard — injected into every PreToolUse reminder
+    let tokenBudgetLine = '';
+    const tokenConfig = getTokenDashboardConfig();
+    if (shouldShowTokenBudget(tokenConfig)) {
+      const rawTranscript = data.transcript_path || data.transcriptPath || '';
+      const resolvedTranscript = rawTranscript ? resolveTranscriptPath(rawTranscript, directory) : '';
+      const tokens = estimateContextTokens(resolvedTranscript || null);
+      if (tokens !== null) {
+        // Prefer hud-stdin-cache model ID (contains [1m] suffix when active) over env vars,
+        // because Claude Code does not inject the active model into hook env vars.
+        const hudCache = readJsonFile(join(stateDir, 'hud-stdin-cache.json'));
+        const modelId = hudCache?.model?.id
+          || process.env.CLAUDE_MODEL
+          || process.env.ANTHROPIC_MODEL
+          || '';
+        const limit = detectContextLimit(modelId);
+        const budget = formatTokenBudget(tokens, limit, {
+          warningThreshold: tokenConfig?.thresholds?.warning ?? 0.75,
+          criticalThreshold: tokenConfig?.thresholds?.critical ?? 0.9,
+          asciiOnly: tokenConfig?.asciiOnly ?? false,
+        });
+        if (budget) tokenBudgetLine = budget;
+      }
+    }
+
+    message = combineHookMessages(tokenBudgetLine, slopWarning, message);
 
     if (!message) {
       console.log(JSON.stringify({ continue: true, suppressOutput: true }));
