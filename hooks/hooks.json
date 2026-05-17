@@ -80,6 +80,16 @@
             "timeout": 2
           }
         ]
+      },
+      {
+        "matcher": "Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PLUGIN_ROOT\"/scripts/run.cjs \"$CLAUDE_PLUGIN_ROOT\"/scripts/agent-router.mjs",
+            "timeout": 2
+          }
+        ]
       }
     ],
     "PermissionRequest": [

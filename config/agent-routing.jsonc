@@ -1,0 +1,186 @@
+// OMC Agent Routing Table — Sprint 3 Action 2
+// =============================================
+// Source of truth for declarative routing of Task(subagent_type=X) calls.
+// Read by scripts/agent-router.mjs (PreToolUse hook on Task).
+//
+// Modes:
+//   - "off"      : pass-through, no enforcement (DEFAULT — see rationale below)
+//   - "advisory" : emit reminder when proposed agent diverges from optimal
+//   - "strict"   : block via permissionDecision deny when proposed agent diverges
+//
+// Override at runtime: OMC_AGENT_ROUTING_MODE env var (off | advisory | strict).
+//
+// Rule evaluation:
+//   1. Rules sorted by priority (descending).
+//   2. First matching `trigger.pattern` (JS regex /pattern/flags syntax) wins.
+//   3. If proposed `subagent_type` equals winning rule's `force_agent` -> pass-through.
+//   4. Otherwise apply mode (advisory reminder or strict deny).
+//   5. If no rule matches -> pass-through silently (no catch-all bias).
+//   6. `caller_exceptions.skip_if_parent_skill_in` bypasses routing entirely.
+//
+// Regenerate agents/_routing.md after edits: node scripts/generate-agent-routing-doc.mjs
+
+/**
+ * Default: "off" — Sprint 3.1 will add OMC_PARENT_SKILL injection in workflow
+ * skills (autopilot/ralph/ultrawork/team/ralplan/deep-interview/ultraqa).
+ * Until then, "advisory" mode would inject reminders into every Task()
+ * spawned by these skills (90% of agent traffic), creating noise.
+ *
+ * To enable manually:
+ * 1. Verify your workflow skills inject OMC_PARENT_SKILL (see ADR-0002)
+ * 2. Change to "advisory" here
+ * 3. Collect 2 weeks of logs in .omc/logs/agent-routing-*.jsonl
+ * 4. Tighten to "strict" if alignment rate >= 95%
+ */
+{
+  "version": "1.0.0",
+  "mode": "off",
+  "logDecisions": false,
+
+  "rules": [
+    // CRITICAL — security and review concerns (priority >= 90)
+    {
+      "id": "security-audit",
+      "trigger": { "type": "task_description", "pattern": "/\\b(security|vulnerability|OWASP|injection|exploit|CVE|XSS|SQLi)\\b/i" },
+      "action": { "force_agent": "security-reviewer", "model_hint": "sonnet" },
+      "priority": 95,
+      "notes": "Security audits and vulnerability scans go to the specialized reviewer."
+    },
+    {
+      "id": "code-review",
+      "trigger": { "type": "task_description", "pattern": "/\\b(code\\s+review|review\\s+(the\\s+)?code|code\\s+reviewer|review\\s+this\\s+(PR|pull\\s+request|patch|diff|changes?|commit))\\b/i" },
+      "action": { "force_agent": "code-reviewer", "model_hint": "opus" },
+      "priority": 95,
+      "notes": "Pull-request and diff reviews use the dedicated code-reviewer."
+    },
+    {
+      "id": "architecture-design",
+      "trigger": { "type": "task_description", "pattern": "/\\b(system\\s+architecture|architectural\\s+(decision|review|advice)|module\\s+boundaries|deep\\s+module|service\\s+design|high.?level\\s+design|invoke\\s+architect|architect\\s+agent)\\b/i" },
+      "action": { "force_agent": "architect", "model_hint": "opus" },
+      "priority": 90,
+      "notes": "System-level design and module boundary decisions."
+    },
+    {
+      "id": "git-operations",
+      "trigger": { "type": "task_description", "pattern": "/\\b(git\\s+(commit|rebase|push|merge|cherry.?pick)|atomic\\s+commits|rewrite\\s+history|stage\\s+changes)\\b/i" },
+      "action": { "force_agent": "git-master", "model_hint": "sonnet" },
+      "priority": 90,
+      "notes": "Git workflow operations: commits, rebases, history rewrites."
+    },
+    {
+      "id": "critique-plan",
+      "trigger": { "type": "task_description", "pattern": "/\\b(critique|critic\\s+(this|the|my|review|of)|critic\\s+(reviews?|critiques?)|critic\\s+\\w+|invoke\\s+critic|critic\\s+agent|adversarial\\s+review|challenge\\s+(the\\s+)?(plan|design|approach)|stress.?test\\s+(the\\s+)?plan)\\b/i" },
+      "action": { "force_agent": "critic", "model_hint": "opus" },
+      "priority": 88,
+      "notes": "Adversarial review and plan stress-testing."
+    },
+
+    // STANDARD — investigation, debug, verification (priority 80-89)
+    {
+      "id": "debug-build-errors",
+      "trigger": { "type": "task_description", "pattern": "/\\b(build\\s+error|compile\\s+error|type\\s+error|stack\\s+trace|crash|exception|regression\\s+isolation)\\b/i" },
+      "action": { "force_agent": "debugger", "model_hint": "sonnet" },
+      "priority": 85,
+      "notes": "Build/compile failures and runtime crash investigation."
+    },
+    {
+      "id": "tracer-investigation",
+      "trigger": { "type": "task_description", "pattern": "/\\b(causal\\s+trac|hypothes(is|es)|competing\\s+hypotheses|next.?probe|evidence.?driven)\\b/i" },
+      "action": { "force_agent": "tracer", "model_hint": "sonnet" },
+      "priority": 85,
+      "notes": "Evidence-driven causal tracing across competing hypotheses."
+    },
+    {
+      "id": "verifier-completion",
+      "trigger": { "type": "task_description", "pattern": "/\\b(verify\\s+(this|the|that)|verification\\s+(of|strategy)|evidence.?based\\s+completion|adequacy\\s+check)\\b/i" },
+      "action": { "force_agent": "verifier", "model_hint": "sonnet" },
+      "priority": 85,
+      "notes": "Completion verification with evidence-based adequacy checks."
+    },
+    {
+      "id": "planning-strategic",
+      "trigger": { "type": "task_description", "pattern": "/\\b(strategic\\s+plan|implementation\\s+plan|step.?by.?step\\s+plan|architect\\s+the\\s+approach)\\b/i" },
+      "action": { "force_agent": "planner", "model_hint": "opus" },
+      "priority": 82,
+      "notes": "Strategic and implementation planning."
+    },
+    {
+      "id": "analyst-requirements",
+      "trigger": { "type": "task_description", "pattern": "/\\b(requirements\\s+(analysis|gathering)|consultant|pre.?planning|stakeholder\\s+ask)\\b/i" },
+      "action": { "force_agent": "analyst", "model_hint": "opus" },
+      "priority": 80,
+      "notes": "Requirements gathering and pre-planning analysis."
+    },
+    {
+      "id": "test-engineering",
+      "trigger": { "type": "task_description", "pattern": "/\\b(test\\s+(strategy|architecture|coverage)|integration\\s+test|e2e\\s+coverage|flaky\\s+test|test.?engineer)\\b/i" },
+      "action": { "force_agent": "test-engineer", "model_hint": "sonnet" },
+      "priority": 80,
+      "notes": "Test strategy, architecture, and coverage analysis."
+    },
+    {
+      "id": "designer-ui",
+      "trigger": { "type": "task_description", "pattern": "/\\b(UI|UX|visual\\s+design|frontend\\s+component|interface\\s+design|stunning\\s+interface|design\\s+(an?|the)\\s+(component|page|screen))\\b/i" },
+      "action": { "force_agent": "designer", "model_hint": "sonnet" },
+      "priority": 80,
+      "notes": "UI/UX and frontend component design."
+    },
+
+    // RESEARCH and DOCS (priority 70-79)
+    {
+      "id": "explore-codebase",
+      "trigger": { "type": "task_description", "pattern": "/\\b(locate\\s+(code|files?)|find\\s+(where|files?\\s+containing)|grep\\s+for|search\\s+the\\s+codebase|where\\s+is\\s+X\\s+defined)\\b/i" },
+      "action": { "force_agent": "explore", "model_hint": "haiku" },
+      "priority": 78,
+      "notes": "Codebase search and file location."
+    },
+    {
+      "id": "docs-specialist",
+      "trigger": { "type": "task_description", "pattern": "/\\b(SDK\\s+(usage|docs)|external\\s+(API|reference)|library\\s+docs|API\\s+documentation\\s+lookup)\\b/i" },
+      "action": { "force_agent": "document-specialist", "model_hint": "sonnet" },
+      "priority": 78,
+      "notes": "External SDK/API documentation lookup."
+    },
+    {
+      "id": "qa-tester-cli",
+      "trigger": { "type": "task_description", "pattern": "/\\b(interactive\\s+CLI|tmux\\s+(session|testing)|CLI\\s+QA|manual\\s+exploratory\\s+testing)\\b/i" },
+      "action": { "force_agent": "qa-tester", "model_hint": "sonnet" },
+      "priority": 76,
+      "notes": "Interactive CLI and tmux-based exploratory QA."
+    },
+    {
+      "id": "scientist-analysis",
+      "trigger": { "type": "task_description", "pattern": "/\\b(data\\s+analysis|research\\s+execution|experiment\\s+design|statistical\\s+analysis|benchmark\\s+results)\\b/i" },
+      "action": { "force_agent": "scientist", "model_hint": "sonnet" },
+      "priority": 76,
+      "notes": "Data analysis, experiments, and benchmark result interpretation."
+    },
+    {
+      "id": "code-simplifier",
+      "trigger": { "type": "task_description", "pattern": "/\\b(simplify\\s+(this|the\\s+code)|reduce\\s+complexity|refactor\\s+for\\s+clarity|deslop|dead\\s+code)\\b/i" },
+      "action": { "force_agent": "code-simplifier", "model_hint": "opus" },
+      "priority": 75,
+      "notes": "Code simplification, dead-code removal, slop cleanup."
+    },
+    {
+      "id": "writer-docs",
+      "trigger": { "type": "task_description", "pattern": "/\\b(write\\s+(a\\s+)?README|document\\s+the\\s+API|technical\\s+(writing|documentation)|JSDoc|docstring)\\b/i" },
+      "action": { "force_agent": "writer", "model_hint": "haiku" },
+      "priority": 72,
+      "notes": "Technical writing and documentation authoring."
+    }
+  ],
+
+  "caller_exceptions": {
+    "skip_if_parent_skill_in": [
+      "autopilot",
+      "ralph",
+      "ultrawork",
+      "team",
+      "ralplan",
+      "deep-interview",
+      "ultraqa"
+    ],
+    "rationale": "Workflow skills orchestrate their own agents through internal logic; imposing the generic routing would conflict with their explicit orchestration choices."
+  }
+}
