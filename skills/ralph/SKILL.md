@@ -1,6 +1,6 @@
 ---
 name: ralph
-description: Self-referential loop until task completion with configurable verification reviewer
+description: PRD-driven persistence loop that keeps working until all user stories pass reviewer verification. Use when user says "ralph", "don't stop", "must complete", "finish this", "keep going until done", or needs guaranteed completion with retry and architect sign-off.
 argument-hint: "[--no-deslop] [--critic=architect|critic|codex] <task description>"
 level: 4
 ---

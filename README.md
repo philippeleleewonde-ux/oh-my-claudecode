@@ -319,6 +319,15 @@ These shortcuts run **inside a Claude Code / OMC session**, not as terminal CLI 
 | `deepsearch`           | Prompt trigger        | Codebase-focused search routing     | `deepsearch for auth middleware`               |
 | `ultrathink`           | Prompt trigger        | Deep reasoning mode                 | `ultrathink about this architecture`           |
 | `cancelomc`, `stopomc` | Prompt trigger        | Stop active OMC modes               | `stopomc`                                      |
+| `/diagnose`            | Slash skill           | Disciplined bug/regression diagnosis loop | `/diagnose "this test is flaky"`         |
+| `/tdd`                 | Slash skill           | Red-green-refactor TDD loop         | `/tdd "add user authentication"`               |
+| `/handoff`             | Slash skill           | Compact conversation into handoff doc | `/handoff "next session: finish auth"`       |
+| `/to-issues`           | Slash skill           | Convert plan/PRD into tracker issues | `/to-issues`                                  |
+| `/to-prd`              | Slash skill           | Synthesize conversation into a PRD  | `/to-prd`                                     |
+| `/triage`              | Slash skill           | Move issues through state machine   | `/triage`                                      |
+| `/prototype`           | Slash skill           | Build throwaway code to answer a design question | `/prototype "which state model works"` |
+| `/zoom-out`            | Slash skill           | Map callers, deps, and domain role of a module | `/zoom-out "src/auth/"`              |
+| `/git-guardrails`      | Slash skill           | Install hook blocking dangerous git commands | `/git-guardrails`                      |
 
 **Notes:**
 

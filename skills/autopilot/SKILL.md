@@ -1,6 +1,6 @@
 ---
 name: autopilot
-description: Full autonomous execution from idea to working code
+description: Full autonomous execution from idea to working code. Use when user says "autopilot", "auto pilot", "build me", "create me", "make me", "full auto", "handle it all", "I want a/an X", or wants end-to-end execution from a 2-3 line description.
 argument-hint: "<product idea or task description>"
 level: 4
 ---
@@ -44,29 +44,34 @@ Most non-trivial software tasks require coordinated phases: understanding requir
    - **If input is vague** (no file paths, function names, or concrete anchors): Offer redirect to `/deep-interview` for Socratic clarification before expanding
    - **Otherwise**: Analyst (Opus) extracts requirements, Architect (Opus) creates technical specification
    - Output: `.omc/autopilot/spec.md`
+   - **Do not proceed to Phase 1 until**: `.omc/autopilot/spec.md` exists and contains a requirements section, AND the user has approved the spec (or `pauseAfterExpansion: false` is set in config).
 
 2. **Phase 1 - Planning**: Create an implementation plan from the spec
    - **If ralplan consensus plan exists**: Skip — already done in the 3-stage pipeline
    - Architect (Opus): Create plan (direct mode, no interview)
    - Critic (Opus): Validate plan
    - Output: `.omc/plans/autopilot-impl.md`
+   - **Do not proceed to Phase 2 until**: `.omc/plans/autopilot-impl.md` exists AND the Critic review status is APPROVED (no UNRESOLVED or REJECTED status in the plan).
 
 3. **Phase 2 - Execution**: Implement the plan using Ralph + Ultrawork
    - Executor (Haiku): Simple tasks
    - Executor (Sonnet): Standard tasks
    - Executor (Opus): Complex tasks
    - Run independent tasks in parallel
+   - **Do not proceed to Phase 3 until**: All tasks in the TaskList have status `completed` (zero `pending` or `in_progress` tasks remaining).
 
 4. **Phase 3 - QA**: Cycle until all tests pass (UltraQA mode)
    - Build, lint, test, fix failures
    - Repeat up to 5 cycles
    - Stop early if the same error repeats 3 times (indicates a fundamental issue)
+   - **Do not proceed to Phase 4 until**: Build exit code is 0 AND test suite exit code is 0 (fresh run with captured output shown, not assumed).
 
 5. **Phase 4 - Validation**: Multi-perspective review in parallel
    - Architect: Functional completeness
    - Security-reviewer: Vulnerability check
    - Code-reviewer: Quality review
    - All must approve; fix and re-validate on rejection
+   - **Do not proceed to Phase 5 until**: All 3 reviewers (architect, security-reviewer, code-reviewer) have returned APPROVE — zero REJECT or REQUEST_CHANGES verdicts outstanding.
 
 6. **Phase 5 - Cleanup**: Delete all state files on successful completion
    - Remove `.omc/state/autopilot-state.json`, `ralph-state.json`, `ultrawork-state.json`, `ultraqa-state.json`

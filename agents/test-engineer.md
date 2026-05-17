@@ -1,6 +1,6 @@
 ---
 name: test-engineer
-description: Test strategy, integration/e2e coverage, flaky test hardening, TDD workflows
+description: Test strategy, integration/e2e coverage, flaky test hardening, broad test architecture. For active TDD red-green-refactor cycles invoke `oh-my-claudecode:tdd` skill.
 model: sonnet
 level: 3
 ---
@@ -42,6 +42,8 @@ level: 3
   </Investigation_Protocol>
 
   <TDD_Enforcement>
+    For active TDD cycles on a single feature, prefer the `tdd` skill over invoking this agent.
+
     **THE IRON LAW: NO PRODUCTION CODE WITHOUT A FAILING TEST FIRST.**
     Write code before test? DELETE IT. Start over. No exceptions.
 

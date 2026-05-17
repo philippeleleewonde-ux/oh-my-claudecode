@@ -1,6 +1,6 @@
 ---
 name: ultrawork
-description: Parallel execution engine for high-throughput task completion
+description: Parallel execution engine for high-throughput task completion. Use when user says "ulw", "ultrawork", "run in parallel", or has multiple independent tasks that can be fired simultaneously across agent tiers.
 argument-hint: "<task description with parallel work items>"
 level: 4
 ---

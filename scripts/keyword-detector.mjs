@@ -1020,18 +1020,12 @@ async function main() {
       matches.push({ name: 'ralph', args: '' });
     }
 
-    // Autopilot keywords
-    // "autonomous" intentionally excluded — it is too common in technical and
-    // research prose (e.g. "autonomous driving", "autonomous agent") to be a
-    // reliable trigger. Aligns with src/hooks/keyword-detector/index.ts and
-    // templates/hooks/keyword-detector.mjs, which already exclude it.
-    if (hasActionableKeyword(cleanPrompt, /\b(autopilot|auto pilot|auto-pilot|full auto|fullsend)\b|(오토파일럿)/i) ||
-        hasActionableKeyword(cleanPrompt, /\b(build|create|make)\s+me\s+(an?\s+)?(app|feature|project|tool|plugin|website|api|server|cli|script|system|service|dashboard|bot|extension)\b/i) ||
-        hasActionableKeyword(cleanPrompt, /\bi\s+want\s+a\s+/i) ||
-        hasActionableKeyword(cleanPrompt, /\bi\s+want\s+an\s+/i) ||
-        hasActionableKeyword(cleanPrompt, /\bhandle\s+it\s+all\b/i) ||
-        hasActionableKeyword(cleanPrompt, /\bend\s+to\s+end\b/i) ||
-        hasActionableKeyword(cleanPrompt, /\be2e\s+this\b/i)) {
+    // Autopilot keywords — explicit triggers only.
+    // "build/create/make me a ...", "I want a ...", "end to end", "e2e this" removed:
+    // too broad — a "make me a script that prints hello" should go to executor, not autopilot.
+    // "autonomous" intentionally excluded — too common in technical prose.
+    if (hasActionableKeyword(cleanPrompt, /\b(autopilot|auto[\s-]?pilot|full[\s-]?auto)\b|(오토파일럿)/i) ||
+        hasActionableKeyword(cleanPrompt, /\bhandle\s+it\s+all\b/i)) {
       matches.push({ name: 'autopilot', args: '' });
     }
 
@@ -1106,6 +1100,25 @@ async function main() {
     // Wiki keywords
     if (hasActionableKeyword(cleanPrompt, /\b(wiki(?:\s+(?:this|add|lint|query))?)\b/i)) {
       matches.push({ name: 'wiki', args: '' });
+    }
+
+    // Diagnose keywords — methodological orchestration skill (distinct from executor debug)
+    if (hasActionableKeyword(cleanPrompt, /\bdiagnose\s+this\b/i) ||
+        hasActionableKeyword(cleanPrompt, /\bdebug\s+this\b/i)) {
+      matches.push({ name: 'diagnose', args: '' });
+    }
+
+    // Handoff keywords
+    if (hasActionableKeyword(cleanPrompt, /\bhandoff\b/i) ||
+        hasActionableKeyword(cleanPrompt, /\bpassation\b/i) ||
+        hasActionableKeyword(cleanPrompt, /\bcompacte\s+cette\s+conversation\b/i)) {
+      matches.push({ name: 'handoff', args: '' });
+    }
+
+    // Triage keywords
+    if (hasActionableKeyword(cleanPrompt, /\btriage\b/i) ||
+        hasActionableKeyword(cleanPrompt, /\btrier\s+les\s+issues\b/i)) {
+      matches.push({ name: 'triage', args: '' });
     }
 
     // Deduplicate matches by keyword name before conflict resolution

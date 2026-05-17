@@ -43,8 +43,8 @@ Code Intel: LSP (`lsp_hover`, `lsp_goto_definition`, `lsp_find_references`, `lsp
 Invoke via `/oh-my-claudecode:<name>`. Trigger patterns auto-detect keywords.
 
 Workflow: `autopilot`, `ralph`, `ultrawork`, `team`, `ccg`, `ultraqa`, `omc-plan`, `ralplan`, `sciomc`, `external-context`, `deepinit`, `deep-interview`, `ai-slop-cleaner`, `self-improve`
-Keyword triggers: "autopilot"→autopilot, "ralph"→ralph, "ulw"→ultrawork, "ccg"→ccg, "ralplan"→ralplan, "deep interview"→deep-interview, "deslop"/"anti-slop"/cleanup+slop-smell→ai-slop-cleaner, "deep-analyze"→analysis mode, "tdd"→TDD mode, "deepsearch"→codebase search, "ultrathink"→deep reasoning, "cancelomc"→cancel. Team orchestration is explicit via `/team`.
-Utilities: `ask-codex`, `ask-gemini`, `cancel`, `note`, `learner`, `omc-setup`, `mcp-setup`, `hud`, `omc-doctor`, `omc-help`, `trace`, `release`, `project-session-manager`, `skill`, `writer-memory`, `ralph-init`, `configure-notifications`, `learn-about-omc` (`trace` is the evidence-driven tracing lane)
+Keyword triggers: "autopilot"→autopilot, "ralph"→ralph, "ulw"→ultrawork, "ccg"→ccg, "ralplan"→ralplan, "deep interview"→deep-interview, "deslop"/"anti-slop"/cleanup+slop-smell→ai-slop-cleaner, "deep-analyze"→analysis mode, "tdd"/"test-driven"→tdd, "deepsearch"→codebase search, "ultrathink"→deep reasoning, "cancelomc"→cancel, "diagnose this"/"debug this"→diagnose, "handoff"/"passation"→handoff, "triage"→triage. Other new skills (to-issues, to-prd, prototype, zoom-out, git-guardrails) are slash-only (`/oh-my-claudecode:<name>`) — no keyword auto-detection. Team orchestration is explicit via `/team`.
+Utilities: `ask-codex`, `ask-gemini`, `cancel`, `note`, `learner`, `omc-setup`, `mcp-setup`, `hud`, `omc-doctor`, `omc-help`, `trace`, `release`, `project-session-manager`, `skill`, `writer-memory`, `ralph-init`, `configure-notifications`, `learn-about-omc`, `zoom-out`, `handoff`, `prototype`, `triage`, `to-issues`, `to-prd`, `diagnose`, `tdd`, `git-guardrails` (`trace` is the evidence-driven tracing lane)
 Per-role `/team` routing: configure provider/model per canonical role (codex critic, gemini reviewer, etc.) in `.claude/omc.jsonc` under `team.roleRouting` — accepted aliases such as `reviewer` are normalized and applied at runtime. See `skills/team/SKILL.md#per-role-provider--model-routing`.
 </skills>
 
@@ -94,6 +94,16 @@ Directive: Error handling is intentionally broad (all 4xx) — do not narrow wit
 Not-tested: Auth service cold-start latency >500ms
 ```
 </commit_protocol>
+
+<repo_discipline>
+Skills move through three lanes: `skills/in-progress/` (draft, not registered) → `skills/<name>/` (active, in plugin.json + README) → `skills/deprecated/` (retired, removed from plugin.json + README, code preserved). Never skip a lane; never register an in-progress skill in plugin.json.
+
+Architectural decisions that shaped OMC's design live in `docs/adr/`. Before proposing a change that touches execution modes, provider integrations, or skill lifecycle rules, read the relevant ADR first.
+
+Intentional non-features — capabilities explicitly decided against — are documented in `.out-of-scope/`. If a request matches an existing out-of-scope file, link to it rather than re-litigating the decision.
+
+The domain glossary is `CONTEXT.md` at the repo root. Use its canonical terms in all agent prompts, skill docs, and PR descriptions. When a term is ambiguous, check `CONTEXT.md` before coining a new one.
+</repo_discipline>
 
 <hooks_and_context>
 Hooks inject `<system-reminder>` tags. Key patterns: `hook success: Success` (proceed), `[MAGIC KEYWORD: ...]` (invoke skill), `The boulder never stops` (ralph/ultrawork active).
