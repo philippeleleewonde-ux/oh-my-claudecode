@@ -100,6 +100,9 @@ Full storage layout, locking model, and v2 event-driven runtime details in [docs
 
 <Steps>
 
+### Step 0 — State initialization
+Call `state_write(mode="team", active=true, current_phase="team-plan", session_id=<current_session_id>)` before any specialist `Task()` call (including the Step 2 decomposition explore/architect calls). Include an `updated_at` ISO-8601 timestamp and refresh it on every phase transition. This activates the agent-router workflow bypass so the lead's many fan-out delegations do not each trigger advisory routing reminders. Step 3 will refresh state with the team-create payload — Step 0's call is purely the bypass activation.
+
 ### Step 1 — Parse input
 Extract **N** (validate 1-20), **agent-type** (validate maps to a known OMC subagent), and **task description**.
 

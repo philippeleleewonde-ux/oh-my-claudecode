@@ -6,17 +6,45 @@ OMC's `Task(subagent_type=X)` delegation was historically probabilistic: Claude 
 
 ## Activation (opt-in)
 
-**Default: disabled (`mode: "off"`).** The hook ships installed but inactive
-until workflow skills inject `OMC_PARENT_SKILL` (planned Sprint 3.1).
+**Default: disabled (`mode: "off"`).** The hook ships installed but inactive.
+Sprint 3.1 prerequisites are complete (see ADR-0002): workflow-skill bypass via
+state-file detection, log analyzer, and corpus regression test.
 
-To enable manually (advanced users):
-1. Verify your workflow skills inject `OMC_PARENT_SKILL` env var (see ADR-0002)
-2. Change `mode` to `"advisory"` in `config/agent-routing.jsonc`
-3. Watch `.omc/logs/agent-routing-*.jsonl` for 2 weeks (set `logDecisions: true`)
-4. Tighten to `"strict"` if alignment rate ≥ 95%
+To enable advisory mode:
+1. Edit `config/agent-routing.jsonc` — set `"mode": "advisory"` and `"logDecisions": true`
+2. Collect logs for ~14 days
+3. Analyze via `node scripts/agent-routing-analyze.mjs --days 14`
+4. If alignment rate >= 95% sustained, tighten to `"mode": "strict"`
 
 Config file presence alone is not enough: even with the file present, `mode: "off"`
 means every `Task` call passes through unchanged.
+
+### Analyzing logs
+
+```bash
+node scripts/agent-routing-analyze.mjs              # last 7 days (text)
+node scripts/agent-routing-analyze.mjs --days 14    # custom window
+node scripts/agent-routing-analyze.mjs --json       # machine-readable
+node scripts/agent-routing-analyze.mjs --top 10     # top N rules
+```
+
+The analyzer reports alignment rate (eligible decisions only — excludes skips
+and no-matches), top misaligned rules, top fired rules, and recommendations
+tied to the 80% / 95% thresholds.
+
+### Workflow-skill bypass (automatic)
+
+The router skips routing automatically when any workflow skill is active for
+the current session. Detection order:
+
+1. `input.parent_skill` field on the Task tool input
+2. `OMC_PARENT_SKILL` environment variable
+3. State files written by the skill itself:
+   - Session-scoped: `.omc/state/sessions/{sessionId}/{skill}-state.json` with `"active": true`
+   - Legacy fallback: `.omc/state/{skill}-state.json` with `"active": true`
+
+Skills covered: `autopilot`, `ralph`, `ultrawork`, `team`, `ralplan`,
+`deep-interview`, `ultraqa`.
 
 ## Modes
 

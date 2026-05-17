@@ -15,8 +15,8 @@
  *
  * Caller exceptions: workflow skills (autopilot, ralph, ultrawork, team,
  * ralplan, deep-interview, ultraqa) bypass routing entirely. Detected via
- * `input.parent_skill` or `OMC_PARENT_SKILL` env var. Dormant until Sprint 3.1
- * wires injection of OMC_PARENT_SKILL into workflow skills.
+ * (in order): `input.parent_skill`, `OMC_PARENT_SKILL` env var, or active
+ * state files written by the skills themselves (Sprint 3.1).
  *
  * Logs: `.omc/logs/agent-routing-YYYY-MM-DD.jsonl` (best-effort, never blocks).
  * Only written when `config.logDecisions === true` (opt-in).
@@ -27,10 +27,27 @@
 import { existsSync, readFileSync, appendFileSync, mkdirSync } from 'fs';
 import { join } from 'path';
 import { readStdin } from './lib/stdin.mjs';
+import { stripJsonComments } from './lib/jsonc.mjs';
 
 const CONFIG_PATH_CANDIDATES = [
   join(process.cwd(), 'config', 'agent-routing.jsonc'),
   join(process.cwd(), '.claude', 'agent-routing.jsonc')
+];
+
+// Workflow skills that mark their state via state_write — used to bypass routing
+// when one is active for the current session (Sprint 3.1).
+// Must match the canonical list in scripts/persistent-mode.cjs:1031-1039.
+const WORKFLOW_SKILL_STATE_FILES = [
+  'autopilot-state.json',
+  'ralph-state.json',
+  'ultrawork-state.json',
+  'ultrapilot-state.json',
+  'ultraqa-state.json',
+  'team-state.json',
+  'ralplan-state.json',
+  'deep-interview-state.json',
+  'pipeline-state.json',
+  'omc-teams-state.json'
 ];
 
 // --- Length caps (avoid pathological regex evaluation on huge inputs) ---
@@ -38,19 +55,24 @@ const DESCRIPTION_MATCH_LIMIT = 2000;
 const PROMPT_MATCH_LIMIT = 500;
 const LOG_PREVIEW_LIMIT = 100;
 
+// --- Staleness ---
+// State files older than this are treated as inactive (skill crashed without cleanup).
+// Matches persistent-mode.cjs's 2h ralph TTL philosophy but uses 4h for the
+// router (router is consultative; preferring false-negative skip-skip over a
+// stale-state lockout that injects routing into a legitimately-running skill).
+const STALE_STATE_THRESHOLD_MS = 4 * 60 * 60 * 1000; // 4 hours
+
 // --- Memoization ---
 let _configCache = null;
 const _regexCache = new Map(); // ruleId -> RegExp | null
 
-// --- JSONC parser (same contract as Sprint 2 token-optimizer-router) ---
-function stripJsonComments(str) {
-  // Strip /* block */ comments
-  let out = str.replace(/\/\*[\s\S]*?\*\//g, '');
-  // Strip // line comments anywhere on a line, guarding against URLs like https://
-  out = out.replace(/(?<!:)\/\/[^\n]*/g, '');
-  // Strip trailing commas before } or ]
-  out = out.replace(/,(\s*[}\]])/g, '$1');
-  return out;
+function isStaleState(state) {
+  if (!state || typeof state !== 'object') return true;
+  const ts = state.updated_at || state.started_at || state._meta?.updatedAt || state.timestamp;
+  if (!ts) return false; // No timestamp = trust active:true marker.
+  const stateTime = new Date(ts).getTime();
+  if (isNaN(stateTime)) return false;
+  return (Date.now() - stateTime) > STALE_STATE_THRESHOLD_MS;
 }
 
 function loadConfig() {
@@ -124,12 +146,91 @@ function selectWinningRule(rules, description) {
   return null;
 }
 
+/**
+ * Detect if a workflow skill is currently active for the current session.
+ * Reads state files written by workflow skills via the state_write tool.
+ * Returns the skill name (e.g. "autopilot") or null.
+ *
+ * Lookup order:
+ *   1. Session-scoped: .omc/state/sessions/{sessionId}/{skill}-state.json
+ *   2. Legacy non-session-scoped: .omc/state/{skill}-state.json
+ *      (only when CLAUDE_SESSION_ID is missing or malformed — when a valid
+ *      sessionId is present we do NOT fall back, to prevent cross-session leaks)
+ *
+ * Security: CLAUDE_SESSION_ID is treated as untrusted input and validated
+ * against a strict allowlist regex to prevent path traversal.
+ */
+function detectActiveWorkflowSkill() {
+  const rawSessionId = process.env.CLAUDE_SESSION_ID || process.env.CLAUDECODE_SESSION_ID;
+  const sessionId = rawSessionId && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,255}$/.test(rawSessionId)
+    ? rawSessionId
+    : null;
+
+  // 1. Session-scoped state (only with validated sessionId)
+  if (sessionId) {
+    const sessionDir = join(process.cwd(), '.omc', 'state', 'sessions', sessionId);
+    if (existsSync(sessionDir)) {
+      for (const fileName of WORKFLOW_SKILL_STATE_FILES) {
+        const path = join(sessionDir, fileName);
+        if (!existsSync(path)) continue;
+        try {
+          const state = JSON.parse(readFileSync(path, 'utf-8'));
+          if (state.active !== true) continue;
+          if (isStaleState(state)) continue;
+          // If state declares its own session_id, require it match (defense in depth).
+          if (state.session_id && state.session_id !== sessionId) continue;
+          return fileName.replace('-state.json', '');
+        } catch { /* skip unreadable */ }
+      }
+    }
+    // With a valid sessionId present, DO NOT fall back to legacy paths.
+    // Cross-session leak prevention: legacy non-scoped state belongs to no session.
+    return null;
+  }
+
+  // 2. Legacy fallback ONLY when no session ID available (or invalid).
+  const legacyDir = join(process.cwd(), '.omc', 'state');
+  if (existsSync(legacyDir)) {
+    for (const fileName of WORKFLOW_SKILL_STATE_FILES) {
+      const path = join(legacyDir, fileName);
+      if (!existsSync(path)) continue;
+      try {
+        const state = JSON.parse(readFileSync(path, 'utf-8'));
+        if (state.active !== true) continue;
+        if (isStaleState(state)) continue;
+        return fileName.replace('-state.json', '');
+      } catch { /* skip */ }
+    }
+  }
+
+  return null;
+}
+
 function shouldSkipRouting(input, config) {
-  const callerSkill = input?.parent_skill || process.env.OMC_PARENT_SKILL;
-  if (!callerSkill) return false;
-  const list = config?.caller_exceptions?.skip_if_parent_skill_in;
-  if (!Array.isArray(list)) return false;
-  return list.includes(callerSkill);
+  const allowedSkills = config?.caller_exceptions?.skip_if_parent_skill_in;
+  if (!Array.isArray(allowedSkills) || allowedSkills.length === 0) {
+    return { skip: false };
+  }
+
+  // 1. Explicit parent via tool_input
+  const explicitParent = input?.parent_skill;
+  if (explicitParent && allowedSkills.includes(explicitParent)) {
+    return { skip: true, reason: `explicit-parent:${explicitParent}` };
+  }
+
+  // 2. Explicit parent via env var
+  const envParent = process.env.OMC_PARENT_SKILL;
+  if (envParent && allowedSkills.includes(envParent)) {
+    return { skip: true, reason: `env-parent:${envParent}` };
+  }
+
+  // 3. State-file-based detection of active workflow skill (Sprint 3.1)
+  const activeSkill = detectActiveWorkflowSkill();
+  if (activeSkill && allowedSkills.includes(activeSkill)) {
+    return { skip: true, reason: `active-workflow:${activeSkill}` };
+  }
+
+  return { skip: false };
 }
 
 function logDecision(decision) {
@@ -217,7 +318,20 @@ async function main() {
     return;
   }
 
-  if (shouldSkipRouting(input, config)) {
+  const skipDecision = shouldSkipRouting(input, config);
+  if (skipDecision.skip) {
+    if (config.logDecisions === true) {
+      logDecision({
+        timestamp: new Date().toISOString(),
+        proposed: normalizeAgentName(input.tool_input?.subagent_type),
+        optimal: null,
+        ruleId: 'skipped',
+        aligned: null,
+        mode: 'skipped',
+        skipReason: skipDecision.reason,
+        descriptionPreview: String(input.tool_input?.description ?? '').slice(0, LOG_PREVIEW_LIMIT)
+      });
+    }
     passThrough();
     return;
   }

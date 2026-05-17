@@ -69,10 +69,10 @@
     },
     {
       "id": "critique-plan",
-      "trigger": { "type": "task_description", "pattern": "/\\b(critique|critic\\s+(this|the|my|review|of)|critic\\s+(reviews?|critiques?)|critic\\s+\\w+|invoke\\s+critic|critic\\s+agent|adversarial\\s+review|challenge\\s+(the\\s+)?(plan|design|approach)|stress.?test\\s+(the\\s+)?plan)\\b/i" },
+      "trigger": { "type": "task_description", "pattern": "/\\b(critique|critic\\s+(this|my|review\\s+of|reviews?|critiques?)|invoke\\s+critic|critic\\s+agent|adversarial\\s+review|challenge\\s+(the\\s+)?(plan|design|approach)|stress.?test\\s+(the\\s+)?plan)\\b/i" },
       "action": { "force_agent": "critic", "model_hint": "opus" },
       "priority": 88,
-      "notes": "Adversarial review and plan stress-testing."
+      "notes": "Adversarial review and plan stress-testing. Avoids hyperpermissive `critic\\s+\\w+` and bare `critic\\s+(the|of)` so proper-noun and natural-language phrases like 'critic Wong', 'critic of food' do not trigger."
     },
 
     // STANDARD — investigation, debug, verification (priority 80-89)
@@ -85,7 +85,7 @@
     },
     {
       "id": "tracer-investigation",
-      "trigger": { "type": "task_description", "pattern": "/\\b(causal\\s+trac|hypothes(is|es)|competing\\s+hypotheses|next.?probe|evidence.?driven)\\b/i" },
+      "trigger": { "type": "task_description", "pattern": "/\\b(causal\\s+trac\\w*|hypothes(is|es)|competing\\s+hypotheses|next.?probe|evidence.?driven)\\b/i" },
       "action": { "force_agent": "tracer", "model_hint": "sonnet" },
       "priority": 85,
       "notes": "Evidence-driven causal tracing across competing hypotheses."
@@ -129,7 +129,7 @@
     // RESEARCH and DOCS (priority 70-79)
     {
       "id": "explore-codebase",
-      "trigger": { "type": "task_description", "pattern": "/\\b(locate\\s+(code|files?)|find\\s+(where|files?\\s+containing)|grep\\s+for|search\\s+the\\s+codebase|where\\s+is\\s+X\\s+defined)\\b/i" },
+      "trigger": { "type": "task_description", "pattern": "/\\b(locate\\s+(the\\s+)?(code|files?)|find\\s+(where|files?\\s+containing)|grep\\s+for|search\\s+the\\s+codebase|where\\s+is\\s+\\w+\\s+(defined|implemented|used))\\b/i" },
       "action": { "force_agent": "explore", "model_hint": "haiku" },
       "priority": 78,
       "notes": "Codebase search and file location."
@@ -176,11 +176,14 @@
       "autopilot",
       "ralph",
       "ultrawork",
+      "ultrapilot",
+      "ultraqa",
       "team",
       "ralplan",
       "deep-interview",
-      "ultraqa"
+      "pipeline",
+      "omc-teams"
     ],
-    "rationale": "Workflow skills orchestrate their own agents through internal logic; imposing the generic routing would conflict with their explicit orchestration choices."
+    "rationale": "Workflow skills orchestrate their own agents through internal logic; imposing the generic routing would conflict with their explicit orchestration choices. List mirrors scripts/persistent-mode.cjs canonical workflow skills."
   }
 }

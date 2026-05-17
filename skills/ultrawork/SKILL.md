@@ -40,6 +40,8 @@ Sequential task execution wastes time when tasks are independent. Ultrawork enab
 </Execution_Policy>
 
 <Steps>
+0. **State initialization**: Call `state_write(mode="ultrawork", active=true, current_phase="parallel-execution", session_id=<current_session_id>)` before proceeding to Step 1. Include an `updated_at` ISO-8601 timestamp and refresh it on major progress milestones. This activates the agent-router workflow bypass so the many parallel `Task(subagent_type="oh-my-claudecode:executor", ...)` fan-out calls do not each trigger advisory routing reminders.
+
 1. **Read agent reference**: Load `docs/shared/agent-tiers.md` for tier selection
 2. **Ground intent first**: Confirm whether the request is implementation, investigation, evaluation, or research; do not code before that is clear
 3. **Gather context in parallel**:

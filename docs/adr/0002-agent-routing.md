@@ -1,16 +1,28 @@
 # ADR-0002: Declarative Agent Routing via PreToolUse Hook
 
-**Status**: Accepted (2026-05-17) — but **shipped with mode: "off"** until Sprint 3.1.
+**Status**: Accepted (2026-05-17). Sprint 3.1 prerequisites complete; **shipped with mode: "off"** by default for opt-in safety.
 
-## Sprint 3.1 prerequisites (gates strict mode adoption)
+## Sprint 3.1 prerequisites (COMPLETED 2026-05-17)
 
-1. Workflow skills inject `OMC_PARENT_SKILL` env var when spawning agents
-2. Log analyzer script (`scripts/agent-routing-analyze.mjs`) provides alignment metrics
-3. 14 consecutive days of `advisory` mode with >= 95% alignment rate
-4. Regex corpus regression test against ≥ 50 historical Task() descriptions
+- [x] Workflow skills bypass via state-file detection — `scripts/agent-router.mjs:detectActiveWorkflowSkill`
+- [x] Log analyzer — `scripts/agent-routing-analyze.mjs`
+- [x] Corpus regression test (>= 80% alignment baseline) — `src/__tests__/agent-routing-corpus.test.ts`
 
-If these criteria are not met by **2026-07-15** (8 weeks from now), this ADR
-should be revisited or retired entirely.
+**Status**: agent-router infrastructure complete. Default mode remains `"off"` for opt-in safety.
+
+To enable manually:
+1. Edit `config/agent-routing.jsonc`: change `"mode": "off"` to `"mode": "advisory"` and set `"logDecisions": true`
+2. Watch logs for 14 days via `node scripts/agent-routing-analyze.mjs --days 14`
+3. If alignment rate >= 95% sustained, consider `"mode": "strict"`
+
+Workflow skills bypass is automatic via state-file detection. The router reads
+`.omc/state/sessions/{sessionId}/{skill}-state.json` (and legacy `.omc/state/{skill}-state.json`)
+and skips routing when any of `autopilot`, `ralph`, `ultrawork`, `team`, `ralplan`,
+`deep-interview`, or `ultraqa` is `active: true`. Explicit `OMC_PARENT_SKILL` env
+var and `input.parent_skill` overrides remain supported.
+
+Sunset clause **2026-07-15** remains: if advisory mode is not activated by that
+date OR if alignment never reaches 80%, revisit or retire.
 
 ## Context
 

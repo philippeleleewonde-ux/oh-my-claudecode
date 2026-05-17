@@ -54,6 +54,8 @@ By default, ralph operates in PRD mode. A scaffold `prd.json` is auto-generated 
 </Execution_Policy>
 
 <Steps>
+0. **State initialization** (every iteration, before Step 1): Call `state_write(mode="ralph", active=true, current_phase="iterating", session_id=<current_session_id>)` to mark the ralph run active for the current session. Refresh the `updated_at` timestamp (ISO-8601) on every iteration so the agent-router treats the state as fresh. This activates the workflow bypass so internal `Task()` delegations (executor at various tiers, critic, ai-slop-cleaner) do not trigger advisory routing reminders.
+
 1. **PRD Setup** (first iteration only):
    a. Check the active PRD file surfaced in the Ralph continuation context. In session-scoped runs this is `.omc/state/sessions/{sessionId}/prd.json`; legacy project-level `prd.json` / `.omc/prd.json` files may be copied there at startup for backward compatibility.
    b. If no legacy PRD exists, the system has auto-generated a scaffold at the active PRD path.

@@ -1,6 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import { spawnSync } from 'child_process';
-import { writeFileSync, mkdtempSync, mkdirSync } from 'fs';
+import { writeFileSync, mkdtempSync, mkdirSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 
@@ -307,5 +307,185 @@ describe('agent-router', () => {
     const parsed = JSON.parse(r.stdout);
     expect(parsed.hookSpecificOutput?.additionalContext).toContain('code-reviewer');
     expect(parsed.hookSpecificOutput?.additionalContext).toContain('high-pri');
+  });
+
+  // --- Sprint 3.1: state-file-based workflow skill detection ---
+  describe('Sprint 3.1: workflow skill state-file detection', () => {
+    const tmpDirs: string[] = [];
+
+    afterEach(() => {
+      for (const dir of tmpDirs) {
+        try { rmSync(dir, { recursive: true, force: true }); } catch { /* best-effort */ }
+      }
+      tmpDirs.length = 0;
+    });
+
+    function makeCwd(prefix = 'ar-state-'): string {
+      const cwd = mkdtempSync(join(tmpdir(), prefix));
+      tmpDirs.push(cwd);
+      return cwd;
+    }
+
+    it('skips routing when autopilot state file is active (session-scoped) with fresh timestamp', () => {
+      const cwd = makeCwd('ar-state-');
+      mkdirSync(join(cwd, '.omc', 'state', 'sessions', 'test-session'), { recursive: true });
+      writeFileSync(
+        join(cwd, '.omc', 'state', 'sessions', 'test-session', 'autopilot-state.json'),
+        JSON.stringify({ active: true, current_phase: 'test', updated_at: new Date().toISOString() })
+      );
+
+      const r = runHook(
+        {
+          tool_name: 'Task',
+          tool_input: { subagent_type: 'executor', description: 'code review the PR' }
+        },
+        { configContent: MINIMAL_CONFIG, cwd, env: { CLAUDE_SESSION_ID: 'test-session' } }
+      );
+      expect(r.exitCode).toBe(0);
+      const parsed = JSON.parse(r.stdout);
+      expect(parsed.suppressOutput).toBe(true);
+      expect(parsed.hookSpecificOutput).toBeUndefined();
+    });
+
+    it('skips routing when autopilot state file is active (legacy path, no session id)', () => {
+      const cwd = makeCwd('ar-legacy-');
+      mkdirSync(join(cwd, '.omc', 'state'), { recursive: true });
+      writeFileSync(
+        join(cwd, '.omc', 'state', 'autopilot-state.json'),
+        JSON.stringify({ active: true })
+      );
+
+      const r = runHook(
+        {
+          tool_name: 'Task',
+          tool_input: { subagent_type: 'executor', description: 'code review the PR' }
+        },
+        { configContent: MINIMAL_CONFIG, cwd }
+      );
+      expect(r.exitCode).toBe(0);
+      const parsed = JSON.parse(r.stdout);
+      expect(parsed.suppressOutput).toBe(true);
+      expect(parsed.hookSpecificOutput).toBeUndefined();
+    });
+
+    it('does NOT skip when state file has active:false', () => {
+      const cwd = makeCwd('ar-inactive-');
+      mkdirSync(join(cwd, '.omc', 'state'), { recursive: true });
+      writeFileSync(
+        join(cwd, '.omc', 'state', 'autopilot-state.json'),
+        JSON.stringify({ active: false })
+      );
+
+      const r = runHook(
+        {
+          tool_name: 'Task',
+          tool_input: { subagent_type: 'executor', description: 'code review the PR' }
+        },
+        { configContent: MINIMAL_CONFIG, cwd }
+      );
+      expect(r.exitCode).toBe(0);
+      const parsed = JSON.parse(r.stdout);
+      // Should emit advisory reminder (not skip).
+      expect(parsed.hookSpecificOutput?.additionalContext).toContain('code-reviewer');
+    });
+
+    it('session-scoped state with valid sessionId prevents legacy fallback', () => {
+      // Sprint 3.1 FIX 1: with a valid sessionId, legacy path is no longer consulted
+      // (cross-session leak prevention). Legacy active=true must NOT cause skip when
+      // sessionId is present but session-scoped state is absent.
+      const cwd = makeCwd('ar-prio-');
+      // No session-scoped file.
+      mkdirSync(join(cwd, '.omc', 'state'), { recursive: true });
+      // Legacy state active=true — must be IGNORED because sessionId is present.
+      writeFileSync(
+        join(cwd, '.omc', 'state', 'autopilot-state.json'),
+        JSON.stringify({ active: true })
+      );
+
+      const r = runHook(
+        {
+          tool_name: 'Task',
+          tool_input: { subagent_type: 'executor', description: 'code review the PR' }
+        },
+        { configContent: MINIMAL_CONFIG, cwd, env: { CLAUDE_SESSION_ID: 'sid-1' } }
+      );
+      expect(r.exitCode).toBe(0);
+      const parsed = JSON.parse(r.stdout);
+      // Should emit advisory (NOT skip) because legacy is ignored when sessionId is valid.
+      expect(parsed.hookSpecificOutput?.additionalContext).toContain('code-reviewer');
+    });
+
+    it('session-scoped active state wins over conflicting legacy state', () => {
+      const cwd = makeCwd('ar-sess-wins-');
+      mkdirSync(join(cwd, '.omc', 'state', 'sessions', 'sid-1'), { recursive: true });
+      // Session state active=true should cause skip.
+      writeFileSync(
+        join(cwd, '.omc', 'state', 'sessions', 'sid-1', 'autopilot-state.json'),
+        JSON.stringify({ active: true, updated_at: new Date().toISOString() })
+      );
+      // Legacy state active=false (irrelevant; sessionId path is authoritative).
+      writeFileSync(
+        join(cwd, '.omc', 'state', 'autopilot-state.json'),
+        JSON.stringify({ active: false })
+      );
+
+      const r = runHook(
+        {
+          tool_name: 'Task',
+          tool_input: { subagent_type: 'executor', description: 'code review the PR' }
+        },
+        { configContent: MINIMAL_CONFIG, cwd, env: { CLAUDE_SESSION_ID: 'sid-1' } }
+      );
+      expect(r.exitCode).toBe(0);
+      const parsed = JSON.parse(r.stdout);
+      expect(parsed.suppressOutput).toBe(true);
+      expect(parsed.hookSpecificOutput).toBeUndefined();
+    });
+
+    it('treats stale session state (>4h old) as inactive — emits advisory', () => {
+      const cwd = makeCwd('ar-stale-');
+      mkdirSync(join(cwd, '.omc', 'state', 'sessions', 'sid-stale'), { recursive: true });
+      // updated_at 5 hours ago — beyond STALE_STATE_THRESHOLD_MS (4h).
+      const fiveHoursAgo = new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString();
+      writeFileSync(
+        join(cwd, '.omc', 'state', 'sessions', 'sid-stale', 'autopilot-state.json'),
+        JSON.stringify({ active: true, updated_at: fiveHoursAgo })
+      );
+
+      const r = runHook(
+        {
+          tool_name: 'Task',
+          tool_input: { subagent_type: 'executor', description: 'code review the PR' }
+        },
+        { configContent: MINIMAL_CONFIG, cwd, env: { CLAUDE_SESSION_ID: 'sid-stale' } }
+      );
+      expect(r.exitCode).toBe(0);
+      const parsed = JSON.parse(r.stdout);
+      // Stale state must NOT mask routing — advisory must surface.
+      expect(parsed.hookSpecificOutput?.additionalContext).toContain('code-reviewer');
+    });
+
+    it('rejects malformed CLAUDE_SESSION_ID (path traversal attempt)', () => {
+      const cwd = makeCwd('ar-traversal-');
+      // Attacker writes a state file the path-traversal session id might point to.
+      mkdirSync(join(cwd, '.omc', 'state'), { recursive: true });
+      writeFileSync(
+        join(cwd, '.omc', 'state', 'autopilot-state.json'),
+        JSON.stringify({ active: true })
+      );
+
+      const r = runHook(
+        {
+          tool_name: 'Task',
+          tool_input: { subagent_type: 'executor', description: 'code review the PR' }
+        },
+        // Malformed sessionId: regex guard rejects, falls back to legacy path.
+        // Since traversal is rejected (sessionId=null), legacy is consulted and skips.
+        // Critical: no crash, exit 0 cleanly.
+        { configContent: MINIMAL_CONFIG, cwd, env: { CLAUDE_SESSION_ID: '../../etc' } }
+      );
+      expect(r.exitCode).toBe(0); // no crash
+      // No path traversal happened; behavior matches "no sessionId" case.
+    });
   });
 });

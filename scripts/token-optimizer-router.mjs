@@ -12,6 +12,7 @@ import { existsSync, readFileSync, statSync, mkdirSync, writeFileSync } from 'fs
 import { join, extname, dirname } from 'path';
 import { homedir } from 'os';
 import { readStdin } from './lib/stdin.mjs';
+import { stripJsonComments } from './lib/jsonc.mjs';
 
 const SESSION_REMINDER_CAP_DEFAULT = 5;
 
@@ -28,19 +29,7 @@ const DEFAULT_CONFIG = {
   maxRemindersPerSession: SESSION_REMINDER_CAP_DEFAULT
 };
 
-// --- Config loading with comment-stripping for .jsonc ---
-function stripJsonComments(str) {
-  // Strip /* block */ comments
-  let out = str.replace(/\/\*[\s\S]*?\*\//g, '');
-  // Strip // line comments anywhere on a line.
-  // Negative lookbehind avoids eating the "://" inside string URLs (approximative; real
-  // JSONC parsers handle strings precisely, but this covers the configs we ship).
-  out = out.replace(/(?<!:)\/\/[^\n]*/g, '');
-  // Strip trailing commas before } or ]
-  out = out.replace(/,(\s*[}\]])/g, '$1');
-  return out;
-}
-
+// --- Config loading ---
 function loadConfig() {
   const paths = [
     join(process.cwd(), '.claude', 'omc.jsonc'),

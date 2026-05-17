@@ -29,6 +29,10 @@ Parse the goal from arguments. Supported formats:
 
 If no structured goal provided, interpret the argument as a custom goal.
 
+## State Initialization (mandatory before Cycle 1)
+
+Before entering the first cycle, call `state_write(mode="ultraqa", active=true, current_phase="cycling", session_id=<current_session_id>)`. Include an `updated_at` ISO-8601 timestamp and refresh it on every cycle iteration. This activates the agent-router workflow bypass so the per-cycle `Task(subagent_type="oh-my-claudecode:architect", ...)` (diagnosis) and `Task(subagent_type="oh-my-claudecode:executor", ...)` (fix) delegations do not each trigger advisory routing reminders.
+
 ## Cycle Workflow
 
 ### Cycle N (Max 5)

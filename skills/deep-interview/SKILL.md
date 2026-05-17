@@ -65,6 +65,10 @@ When arguments include `--autoresearch`, Deep Interview becomes the zero-learnin
 
 <Steps>
 
+## Phase 0: State Bypass Activation
+
+0. **State initialization**: Before any `Task()` call (including the Step 2 brownfield-detection explore), call `state_write(mode="deep-interview", active=true, current_phase="initializing", session_id=<current_session_id>)`. Include an `updated_at` ISO-8601 timestamp. This activates the agent-router workflow bypass so the explore/analyst/architect/critic delegations triggered later do not each emit advisory routing reminders. The Phase 1 Step 4 `state_write` call below refreshes this state with the full interview payload.
+
 ## Phase 1: Initialize
 
 1. **Parse the user's idea** from `{{ARGUMENTS}}`
